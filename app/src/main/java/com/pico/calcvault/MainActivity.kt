@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
                 var pickerApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
                 var pickerIncludeSystem by remember { mutableStateOf(false) }
                 var pickerLoading by remember { mutableStateOf(false) }
+                var hidingPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
 
                 var isBusy by remember { mutableStateOf(false) }
                 var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -143,20 +144,25 @@ class MainActivity : ComponentActivity() {
                         },
                         onHideApp = { app ->
                             scope.launch {
-                                isBusy = true
                                 val res = controller.hideApp(app.packageName)
-                                isBusy = false
+                                if (res.success) {
+                                    tempUnlocked = vaultStore.getTempUnlockedPackages()
+                                    vaultApps = vaultApps.map {
+                                        if (it.packageName == app.packageName) it.copy(isHidden = true) else it
+                                    }
+                                }
                                 showTempMessage(res.message)
-                                reloadVaultApps()
                             }
                         },
                         onRemoveApp = { app ->
                             scope.launch {
-                                isBusy = true
                                 val res = controller.restoreAndRemoveFromVault(app.packageName)
-                                isBusy = false
+                                if (res.success) {
+                                    vaultPackages = vaultStore.getVaultPackages()
+                                    tempUnlocked = vaultStore.getTempUnlockedPackages()
+                                    vaultApps = vaultApps.filterNot { it.packageName == app.packageName }
+                                }
                                 showTempMessage(if (res.success) "已恢复并移出私密空间" else res.message)
-                                reloadVaultApps()
                             }
                         }
                     )
@@ -167,21 +173,27 @@ class MainActivity : ComponentActivity() {
                             vaultPackages = vaultPackages,
                             includeSystem = pickerIncludeSystem,
                             isLoading = pickerLoading,
+                            hidingPackages = hidingPackages,
                             onToggleIncludeSystem = { inc ->
                                 pickerIncludeSystem = inc
                                 scope.launch { reloadPickerApps(inc) }
                             },
                             onHideAndAdd = { app ->
                                 scope.launch {
-                                    isBusy = true
+                                    hidingPackages = hidingPackages + app.packageName
                                     val res = controller.hideApp(app.packageName)
+                                    hidingPackages = hidingPackages - app.packageName
                                     if (res.success) {
                                         vaultStore.addVaultPackage(app.packageName)
+                                        vaultPackages = vaultStore.getVaultPackages()
+                                        pickerApps = pickerApps.map {
+                                            if (it.packageName == app.packageName) it.copy(isHidden = true) else it
+                                        }
+                                        vaultApps = (vaultApps.filterNot { it.packageName == app.packageName } +
+                                            app.copy(isHidden = true)).sortedBy { it.label.lowercase() }
+                                    } else {
+                                        showTempMessage(res.message)
                                     }
-                                    isBusy = false
-                                    showTempMessage(if (res.success) "已隐藏「${app.label}」" else res.message)
-                                    reloadVaultApps()
-                                    reloadPickerApps(pickerIncludeSystem)
                                 }
                             },
                             onDismiss = { showPicker = false }

@@ -60,6 +60,7 @@ fun AppPickerDialog(
     vaultPackages: Set<String>,
     includeSystem: Boolean,
     isLoading: Boolean,
+    hidingPackages: Set<String>,
     onToggleIncludeSystem: (Boolean) -> Unit,
     onHideAndAdd: (InstalledAppItem) -> Unit,
     onDismiss: () -> Unit
@@ -111,8 +112,14 @@ fun AppPickerDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("搜索应用名称或包名") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Outlined.Close, contentDescription = "清除", tint = TextSecondary)
+                            }
+                        }
+                    } else null,
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp)
@@ -151,6 +158,7 @@ fun AppPickerDialog(
                         PickerRow(
                             app = app,
                             inVault = inVault,
+                            isHiding = app.packageName in hidingPackages,
                             onHideAndAdd = { onHideAndAdd(app) }
                         )
                     }
@@ -164,6 +172,7 @@ fun AppPickerDialog(
 private fun PickerRow(
     app: InstalledAppItem,
     inVault: Boolean,
+    isHiding: Boolean,
     onHideAndAdd: () -> Unit
 ) {
     val iconBitmap = rememberAppIconBitmap(app.icon, sizePx = 96)
@@ -224,13 +233,22 @@ private fun PickerRow(
             else -> {
                 Button(
                     onClick = onHideAndAdd,
+                    enabled = !isHiding,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    Icon(Icons.Outlined.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (inVault) "立即隐藏" else "隐藏并加入")
+                    if (isHiding) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = TextPrimary
+                        )
+                    } else {
+                        Icon(Icons.Outlined.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (inVault) "立即隐藏" else "隐藏并加入")
+                    }
                 }
             }
         }
