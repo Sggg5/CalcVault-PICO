@@ -12,18 +12,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.lifecycleScope
 import com.pico.calcvault.backend.AppHideController
-import com.pico.calcvault.backend.BackendStatus
 import com.pico.calcvault.backend.InstalledAppItem
 import com.pico.calcvault.data.VaultStore
 import com.pico.calcvault.service.AutoRelockService
-import com.pico.calcvault.ui.ActivationGuideDialog
+import com.pico.calcvault.ui.AdbGuideDialog
 import com.pico.calcvault.ui.AppPickerDialog
 import com.pico.calcvault.ui.CalculatorScreen
 import com.pico.calcvault.ui.SettingsDialog
 import com.pico.calcvault.ui.VaultScreen
-import com.pico.calcvault.ui.WirelessAdbDialog
 import com.pico.calcvault.ui.theme.CalcVaultTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -33,7 +30,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var vaultStore: VaultStore
     private lateinit var controller: AppHideController
     private var isUnlockedState = mutableStateOf(false)
-    private var showWirelessAdbState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,17 +38,11 @@ class MainActivity : ComponentActivity() {
         vaultStore = VaultStore(this)
         controller = AppHideController(this, vaultStore)
 
-        // Pre-initialize local RSA keypair & X.509 certificate off the UI thread
-        lifecycleScope.launch {
-            controller.initLocalAdbEngine()
-        }
-
         setContent {
             CalcVaultTheme {
                 val scope = rememberCoroutineScope()
                 val backendStatus by controller.status.collectAsState()
                 val isUnlocked by isUnlockedState
-                val showWirelessAdb by showWirelessAdbState
 
                 var hasPin by remember { mutableStateOf(vaultStore.hasPin()) }
                 var vaultPackages by remember { mutableStateOf(vaultStore.getVaultPackages()) }
@@ -69,7 +59,6 @@ class MainActivity : ComponentActivity() {
 
                 var isBusy by remember { mutableStateOf(false) }
                 var statusMessage by remember { mutableStateOf<String?>(null) }
-                var adbFeedback by remember { mutableStateOf<String?>(null) }
 
                 fun showTempMessage(msg: String) {
                     statusMessage = msg
@@ -94,24 +83,13 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(isUnlocked) {
                     if (isUnlocked) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        val status = controller.refreshStatus()
+                        controller.refreshStatus()
                         reloadVaultApps()
-                        if (vaultStore.hasPairedWirelessAdb &&
-                            status != BackendStatus.DEVICE_OWNER_READY &&
-                            status != BackendStatus.WIRELESS_ADB_READY &&
-                            status != BackendStatus.SHIZUKU_READY
-                        ) {
-                            val res = controller.tryAutoConnectWirelessAdb(timeoutMs = 3500L)
-                            if (res.success) {
-                                showTempMessage(res.message)
-                            }
-                        }
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         showPicker = false
                         showSettings = false
                         showGuide = false
-                        showWirelessAdbState.value = false
                     }
                 }
 
@@ -132,10 +110,7 @@ class MainActivity : ComponentActivity() {
                         tempUnlockedPackages = tempUnlocked,
                         isBusy = isBusy,
                         statusMessage = statusMessage,
-                        onOpenWirelessAdb = {
-                            adbFeedback = null
-                            showWirelessAdbState.value = true
-                        },
+                        onOpenAdbGuide = { showGuide = true },
                         onRequestShizukuPermission = { controller.requestShizukuPermission() },
                         onRefreshStatus = {
                             controller.refreshStatus()
@@ -225,11 +200,7 @@ class MainActivity : ComponentActivity() {
                             onChangePin = { pin ->
                                 runCatching { vaultStore.setPin(pin) }.isSuccess
                             },
-                            onOpenWirelessAdb = {
-                                adbFeedback = null
-                                showWirelessAdbState.value = true
-                            },
-                            onOpenGuide = { showGuide = true },
+                            onOpenAdbGuide = { showGuide = true },
                             onRestoreAllApps = {
                                 scope.launch {
                                     isBusy = true
@@ -245,80 +216,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (showGuide) {
-                        ActivationGuideDialog(
-                            onOpenWirelessAdb = {
-                                adbFeedback = null
-                                showWirelessAdbState.value = true
-                            },
+                        AdbGuideDialog(
                             onRequestShizukuPermission = { controller.requestShizukuPermission() },
                             onDismiss = { showGuide = false }
-                        )
-                    }
-
-                    if (showWirelessAdb) {
-                        WirelessAdbDialog(
-                            hasPairedBefore = vaultStore.hasPairedWirelessAdb,
-                            isBusy = isBusy,
-                            feedbackMessage = adbFeedback,
-                            onAutoConnect = { fbHost, fbPort ->
-                                scope.launch {
-                                    isBusy = true
-                                    adbFeedback = "正在连接…"
-                                    val res = controller.tryAutoConnectWirelessAdb(
-                                        timeoutMs = 5000L,
-                                        fallbackConnectHost = fbHost,
-                                        fallbackConnectPort = fbPort
-                                    )
-                                    isBusy = false
-                                    adbFeedback = res.message
-                                    if (res.success) {
-                                        showTempMessage(res.message)
-                                        delay(500)
-                                        showWirelessAdbState.value = false
-                                    }
-                                }
-                            },
-                            onPairAndConnect = { host, port, code, fbHost, fbPort ->
-                                scope.launch {
-                                    isBusy = true
-                                    adbFeedback = "正在配对并连接…"
-                                    val res = controller.pairWirelessAdb(
-                                        host = host,
-                                        port = port,
-                                        code = code,
-                                        fallbackConnectHost = fbHost,
-                                        fallbackConnectPort = fbPort
-                                    )
-                                    isBusy = false
-                                    adbFeedback = res.message
-                                    if (res.success && controller.refreshStatus() == BackendStatus.WIRELESS_ADB_READY) {
-                                        showTempMessage(res.message)
-                                        delay(500)
-                                        showWirelessAdbState.value = false
-                                    }
-                                }
-                            },
-                            onManualConnect = { host, port ->
-                                scope.launch {
-                                    isBusy = true
-                                    adbFeedback = "正在连接到 $host:$port …"
-                                    val res = controller.connectWirelessAdb(host, port)
-                                    isBusy = false
-                                    adbFeedback = res.message
-                                    if (res.success) {
-                                        showTempMessage(res.message)
-                                        delay(500)
-                                        showWirelessAdbState.value = false
-                                    }
-                                }
-                            },
-                            onRefreshConnection = { controller.refreshStatus() },
-                            onPairedConnected = {
-                                showTempMessage("内置无线调试已连接")
-                                showWirelessAdbState.value = false
-                            },
-                            onRequestShizukuPermission = { controller.requestShizukuPermission() },
-                            onDismiss = { showWirelessAdbState.value = false }
                         )
                     }
                 }
@@ -333,10 +233,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Auto-lock back to Calculator whenever leaving the window,
-        // except while Shizuku's permission dialog or the Wireless ADB pairing dialog is active
-        // (so PICO multi-window users can open System Settings side-by-side to read the pairing code).
-        if (!controller.awaitingPermissionDialog && !showWirelessAdbState.value) {
+        if (!controller.awaitingPermissionDialog) {
             isUnlockedState.value = false
         }
     }

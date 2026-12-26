@@ -22,8 +22,8 @@ android {
         applicationId = "com.pico.calcvault"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
@@ -97,12 +97,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Built-in Wireless ADB (ADB-over-TLS, no external Shizuku required)
-    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
-    implementation("org.conscrypt:conscrypt-android:2.5.3")
-    implementation("com.github.MuntashirAkon:sun-security-android:1.1")
-
-    // Optional external Shizuku compatibility
+    // ADB-authorized backend (Shizuku UserService)
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 

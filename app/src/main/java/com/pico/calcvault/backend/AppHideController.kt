@@ -26,7 +26,6 @@ import rikka.shizuku.Shizuku
 
 enum class BackendStatus {
     DEVICE_OWNER_READY,
-    WIRELESS_ADB_READY,
     SHIZUKU_READY,
     CONNECTING,
     SHIZUKU_PERMISSION_REQUIRED,
@@ -54,7 +53,6 @@ class AppHideController(
     private val appContext = context.applicationContext
     private val dpm = appContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
     private val adminComponent = ComponentName(appContext, VaultDeviceAdminReceiver::class.java)
-    private val localAdb = LocalAdbBackend(appContext)
 
     private val _status = MutableStateFlow(BackendStatus.NOT_ACTIVATED)
     val status: StateFlow<BackendStatus> = _status.asStateFlow()
@@ -99,7 +97,7 @@ class AppHideController(
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
         Log.d(TAG, "Shizuku binder received")
         refreshStatus()
-        if (!isDeviceOwner() && !localAdb.isConnected() && hasShizukuPermission()) {
+        if (!isDeviceOwner() && hasShizukuPermission()) {
             bindShizukuIfReady()
         }
     }
@@ -133,8 +131,6 @@ class AppHideController(
         refreshStatus()
     }
 
-    suspend fun initLocalAdbEngine(): Boolean = localAdb.ensureInitialized()
-
     fun isDeviceOwner(): Boolean {
         return runCatching { dpm.isDeviceOwnerApp(appContext.packageName) }.getOrDefault(false)
     }
@@ -153,7 +149,6 @@ class AppHideController(
     fun refreshStatus(): BackendStatus {
         val next = when {
             isDeviceOwner() -> BackendStatus.DEVICE_OWNER_READY
-            localAdb.isConnected() -> BackendStatus.WIRELESS_ADB_READY
             shellService?.asBinder()?.isBinderAlive == true -> BackendStatus.SHIZUKU_READY
             isBinding -> BackendStatus.CONNECTING
             isShizukuAlive() && hasShizukuPermission() -> {
@@ -165,47 +160,6 @@ class AppHideController(
         }
         _status.value = next
         return next
-    }
-
-    suspend fun pairWirelessAdb(
-        host: String,
-        port: Int,
-        code: String,
-        fallbackConnectHost: String? = null,
-        fallbackConnectPort: Int? = null
-    ): OpResult {
-        _status.value = BackendStatus.CONNECTING
-        val res = localAdb.pair(host, port, code, fallbackConnectHost, fallbackConnectPort)
-        if (res.success) {
-            vaultStore.hasPairedWirelessAdb = true
-        }
-        refreshStatus()
-        return res
-    }
-
-    suspend fun tryAutoConnectWirelessAdb(
-        timeoutMs: Long = 4500L,
-        fallbackConnectHost: String? = null,
-        fallbackConnectPort: Int? = null
-    ): OpResult {
-        if (isDeviceOwner()) return OpResult(true, "Device Owner 已激活")
-        _status.value = BackendStatus.CONNECTING
-        val res = localAdb.autoConnect(timeoutMs, fallbackConnectHost, fallbackConnectPort)
-        if (res.success) {
-            vaultStore.hasPairedWirelessAdb = true
-        }
-        refreshStatus()
-        return res
-    }
-
-    suspend fun connectWirelessAdb(host: String, port: Int): OpResult {
-        _status.value = BackendStatus.CONNECTING
-        val res = localAdb.connect(host, port)
-        if (res.success) {
-            vaultStore.hasPairedWirelessAdb = true
-        }
-        refreshStatus()
-        return res
     }
 
     fun requestShizukuPermission() {
@@ -229,7 +183,7 @@ class AppHideController(
     }
 
     fun bindShizukuIfReady() {
-        if (isDeviceOwner() || localAdb.isConnected()) return
+        if (isDeviceOwner()) return
         if (!isShizukuAlive() || !hasShizukuPermission()) return
         if (shellService?.asBinder()?.isBinderAlive == true || isBinding) return
         isBinding = true
@@ -287,18 +241,7 @@ class AppHideController(
             }
         }
 
-        // 2. Built-in Wireless ADB (if already connected, or previously paired)
-        if (localAdb.isConnected() || (!isShizukuAlive() && vaultStore.hasPairedWirelessAdb)) {
-            val adbRes = localAdb.hidePackage(packageName)
-            refreshStatus()
-            if (adbRes.success) {
-                vaultStore.removeTempUnlocked(packageName)
-                return@withContext adbRes
-            }
-            if (!isShizukuAlive()) return@withContext adbRes
-        }
-
-        // 3. Optional external Shizuku
+        // 2. ADB-authorized Shizuku backend
         if (isShizukuAlive()) {
             if (!hasShizukuPermission()) {
                 refreshStatus()
@@ -320,7 +263,7 @@ class AppHideController(
         }
 
         refreshStatus()
-        OpResult(false, "尚未激活隐藏权限，请先完成「内置无线调试」配对或连接")
+        OpResult(false, "请先通过电脑 ADB 激活权限")
     }
 
     suspend fun unhideApp(packageName: String): OpResult = withContext(Dispatchers.IO) {
@@ -336,15 +279,7 @@ class AppHideController(
             }
         }
 
-        // 2. Built-in Wireless ADB
-        if (localAdb.isConnected() || (!isShizukuAlive() && vaultStore.hasPairedWirelessAdb)) {
-            val adbRes = localAdb.unhidePackage(packageName)
-            refreshStatus()
-            if (adbRes.success) return@withContext adbRes
-            if (!isShizukuAlive()) return@withContext adbRes
-        }
-
-        // 3. Optional external Shizuku
+        // 2. ADB-authorized Shizuku backend
         if (isShizukuAlive()) {
             if (!hasShizukuPermission()) {
                 refreshStatus()
@@ -365,7 +300,7 @@ class AppHideController(
         }
 
         refreshStatus()
-        OpResult(false, "尚未激活隐藏权限，请先连接内置无线调试或 Shizuku")
+        OpResult(false, "请先通过电脑 ADB 激活权限")
     }
 
     suspend fun unhideAndLaunch(context: Context, packageName: String): OpResult {
@@ -431,9 +366,6 @@ class AppHideController(
 
     suspend fun isPackageResumed(packageName: String): Boolean? = withContext(Dispatchers.IO) {
         if (isDeviceOwner()) return@withContext null
-        if (localAdb.isConnected()) {
-            return@withContext localAdb.isPackageResumed(packageName)
-        }
         if (isShizukuAlive() && hasShizukuPermission()) {
             val svc = awaitShellService(timeoutMs = 1500L) ?: return@withContext null
             return@withContext runCatching { svc.isPackageResumed(packageName) }.getOrNull()

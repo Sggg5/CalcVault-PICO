@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -64,8 +63,7 @@ fun SettingsDialog(
     onToggleAutoRehideOnScreenOff: (Boolean) -> Unit,
     onChangeRehideDelay: (Int) -> Unit,
     onChangePin: (String) -> Boolean,
-    onOpenWirelessAdb: () -> Unit,
-    onOpenGuide: () -> Unit,
+    onOpenAdbGuide: () -> Unit,
     onRestoreAllApps: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -80,15 +78,13 @@ fun SettingsDialog(
 
     val statusText = when (backendStatus) {
         BackendStatus.DEVICE_OWNER_READY -> "Device Owner 已激活"
-        BackendStatus.WIRELESS_ADB_READY -> "内置无线调试已连接"
-        BackendStatus.SHIZUKU_READY -> "Shizuku 已连接"
+        BackendStatus.SHIZUKU_READY -> "ADB 授权已就绪"
         BackendStatus.CONNECTING -> "正在连接…"
-        BackendStatus.SHIZUKU_PERMISSION_REQUIRED -> "等待 Shizuku 授权"
+        BackendStatus.SHIZUKU_PERMISSION_REQUIRED -> "等待点击允许授权"
         BackendStatus.NOT_ACTIVATED -> "未激活"
     }
     val statusColor = when (backendStatus) {
         BackendStatus.DEVICE_OWNER_READY,
-        BackendStatus.WIRELESS_ADB_READY,
         BackendStatus.SHIZUKU_READY -> AccentTeal
         else -> TextSecondary
     }
@@ -107,7 +103,6 @@ fun SettingsDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -119,7 +114,7 @@ fun SettingsDialog(
                 }
             }
 
-            // Group 1: Connection
+            // Group 1: ADB Authorization
             SettingsGroupCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -127,17 +122,17 @@ fun SettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("权限连接", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text("ADB 授权", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(statusText, color = statusColor, fontSize = 12.sp)
                     }
                     OutlinedButton(
                         onClick = {
                             onDismiss()
-                            onOpenWirelessAdb()
+                            onOpenAdbGuide()
                         },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("管理")
+                        Text("授权/说明")
                     }
                 }
             }
@@ -271,21 +266,6 @@ fun SettingsDialog(
                     }
                 }
             }
-
-            // Quiet footer link for advanced / emergency recovery help
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(
-                    onClick = {
-                        onDismiss()
-                        onOpenGuide()
-                    }
-                ) {
-                    Text("高级帮助与应急命令", color = TextSecondary, fontSize = 12.sp)
-                }
-            }
         }
     }
 }
@@ -322,8 +302,7 @@ private fun SettingSwitchRow(
 }
 
 @Composable
-fun ActivationGuideDialog(
-    onOpenWirelessAdb: () -> Unit,
+fun AdbGuideDialog(
     onRequestShizukuPermission: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -346,23 +325,25 @@ fun ActivationGuideDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("高级帮助", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text("ADB 激活命令", color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = "关闭", tint = TextSecondary)
                 }
             }
 
             HelpRow(
-                title = "内置无线调试（推荐）",
-                body = "需连接 Wi-Fi，首次在「开发者选项 → 无线调试」用 6 位配对码配对一次；头显重启后重新打开「无线调试」开关点连接即可。"
+                title = "方式一（推荐，无需删账号）：ADB 启动 Shizuku",
+                body = "1. 电脑连接头显后运行项目脚本：\nscripts\\start-shizuku.ps1\n" +
+                    "2. 然后点击下方「立即授权」并选择「始终允许」。\n" +
+                    "（注意：头显重启后重新运行一次脚本即可。）"
             )
             HelpRow(
-                title = "外部 Shizuku / Device Owner",
-                body = "若已运行 Shizuku 可直接授权；未登录账号的新设备可用电脑执行：\nadb shell dpm set-device-owner com.pico.calcvault/.admin.VaultDeviceAdminReceiver"
+                title = "方式二（重启永久生效，需未登录账号）",
+                body = "adb shell dpm set-device-owner com.pico.calcvault/.admin.VaultDeviceAdminReceiver"
             )
             HelpRow(
                 title = "忘记密码应急恢复",
-                body = "连电脑执行即可恢复指定应用：\nadb shell pm enable --user 0 <应用包名>"
+                body = "adb shell pm enable --user 0 <应用包名>"
             )
 
             Row(
@@ -370,24 +351,21 @@ fun ActivationGuideDialog(
                 horizontalArrangement = Arrangement.End
             ) {
                 OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("关闭")
+                }
+                Spacer(Modifier.height(0.dp).padding(horizontal = 5.dp))
+                Button(
                     onClick = {
                         onRequestShizukuPermission()
                         onDismiss()
                     },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("授权 Shizuku")
-                }
-                Spacer(Modifier.width(10.dp))
-                Button(
-                    onClick = {
-                        onDismiss()
-                        onOpenWirelessAdb()
-                    },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AccentPrimary)
                 ) {
-                    Text("去配对")
+                    Text("立即授权")
                 }
             }
         }

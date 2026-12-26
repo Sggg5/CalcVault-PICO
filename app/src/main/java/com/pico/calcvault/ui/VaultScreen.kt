@@ -68,7 +68,7 @@ fun VaultScreen(
     tempUnlockedPackages: Set<String>,
     isBusy: Boolean,
     statusMessage: String?,
-    onOpenWirelessAdb: () -> Unit,
+    onOpenAdbGuide: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
     onRefreshStatus: () -> Unit,
     onOpenPicker: () -> Unit,
@@ -79,7 +79,6 @@ fun VaultScreen(
     onRemoveApp: (InstalledAppItem) -> Unit
 ) {
     val isReady = backendStatus == BackendStatus.DEVICE_OWNER_READY ||
-        backendStatus == BackendStatus.WIRELESS_ADB_READY ||
         backendStatus == BackendStatus.SHIZUKU_READY
 
     Column(
@@ -129,7 +128,7 @@ fun VaultScreen(
                         onAction = {
                             when (backendStatus) {
                                 BackendStatus.SHIZUKU_PERMISSION_REQUIRED -> onRequestShizukuPermission()
-                                BackendStatus.NOT_ACTIVATED -> onOpenWirelessAdb()
+                                BackendStatus.NOT_ACTIVATED -> onOpenAdbGuide()
                                 else -> onRefreshStatus()
                             }
                         }
@@ -172,7 +171,7 @@ fun VaultScreen(
         if (!isReady) {
             BackendActionBanner(
                 status = backendStatus,
-                onOpenWirelessAdb = onOpenWirelessAdb,
+                onOpenAdbGuide = onOpenAdbGuide,
                 onAuthorizeShizuku = onRequestShizukuPermission,
                 onRefresh = onRefreshStatus
             )
@@ -273,11 +272,10 @@ fun VaultScreen(
 private fun BackendStatusBadge(status: BackendStatus, onAction: () -> Unit) {
     val (label, color) = when (status) {
         BackendStatus.DEVICE_OWNER_READY -> "Device Owner 已就绪" to AccentTeal
-        BackendStatus.WIRELESS_ADB_READY -> "无线调试已连接" to AccentTeal
-        BackendStatus.SHIZUKU_READY -> "Shizuku 已连接" to AccentTeal
+        BackendStatus.SHIZUKU_READY -> "ADB 授权已就绪" to AccentTeal
         BackendStatus.CONNECTING -> "正在连接…" to AccentAmber
-        BackendStatus.SHIZUKU_PERMISSION_REQUIRED -> "等待 Shizuku 授权" to AccentAmber
-        BackendStatus.NOT_ACTIVATED -> "未激活权限" to AccentDanger
+        BackendStatus.SHIZUKU_PERMISSION_REQUIRED -> "点击允许 ADB 授权" to AccentAmber
+        BackendStatus.NOT_ACTIVATED -> "未激活 ADB 权限" to AccentDanger
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -300,7 +298,7 @@ private fun BackendStatusBadge(status: BackendStatus, onAction: () -> Unit) {
 @Composable
 private fun BackendActionBanner(
     status: BackendStatus,
-    onOpenWirelessAdb: () -> Unit,
+    onOpenAdbGuide: () -> Unit,
     onAuthorizeShizuku: () -> Unit,
     onRefresh: () -> Unit
 ) {
@@ -310,19 +308,19 @@ private fun BackendActionBanner(
 
     when (status) {
         BackendStatus.SHIZUKU_PERMISSION_REQUIRED -> {
-            message = "检测到 Shizuku 正在运行，授权后即可隐藏应用"
-            actionLabel = "授权 Shizuku"
+            message = "ADB 授权服务已就绪，点击允许即可隐藏应用"
+            actionLabel = "立即授权"
             onAction = onAuthorizeShizuku
         }
         BackendStatus.CONNECTING -> {
-            message = "正在连接隐藏服务…"
+            message = "正在连接授权服务…"
             actionLabel = "刷新"
             onAction = onRefresh
         }
         else -> {
-            message = "先完成一次无线调试配对即可隐藏任意应用（免装第三方软件）"
-            actionLabel = "激活权限"
-            onAction = onOpenWirelessAdb
+            message = "请先连接电脑通过 ADB 激活权限"
+            actionLabel = "ADB 激活命令"
+            onAction = onOpenAdbGuide
         }
     }
 

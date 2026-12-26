@@ -2,7 +2,6 @@ package com.pico.calcvault
 
 import com.pico.calcvault.backend.ActivityDumpParser
 import com.pico.calcvault.backend.SafetyGuard
-import com.pico.calcvault.backend.ShellExitParser
 import com.pico.calcvault.calc.CalculatorEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,20 +94,5 @@ class CoreLogicTest {
 
         assertFalse(SafetyGuard.isProtected("com.example.myvrgame"))
         assertNull(SafetyGuard.checkCanHide("com.example.myvrgame"))
-    }
-
-    @Test
-    fun shellExitParserExtractsCodesAndOutput() {
-        val (code0, out0) = ShellExitParser.parse("2000\n__EXIT:0\n")
-        assertEquals(0, code0)
-        assertEquals("2000", out0)
-
-        val (codeErr, outErr) = ShellExitParser.parse("line1\nline2\n__EXIT:127\n")
-        assertEquals(127, codeErr)
-        assertEquals("line1\nline2", outErr)
-
-        val (codeMissing, outMissing) = ShellExitParser.parse("no marker here\n")
-        assertEquals(-1, codeMissing)
-        assertEquals("no marker here", outMissing)
     }
 }

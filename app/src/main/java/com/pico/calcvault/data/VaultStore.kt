@@ -96,10 +96,6 @@ class VaultStore(context: Context) {
         get() = prefs.getInt(KEY_REHIDE_DELAY_SEC, 6).coerceIn(3, 60)
         set(value) = prefs.edit().putInt(KEY_REHIDE_DELAY_SEC, value.coerceIn(3, 60)).apply()
 
-    var hasPairedWirelessAdb: Boolean
-        get() = prefs.getBoolean(KEY_WIRELESS_ADB_PAIRED, false)
-        set(value) = prefs.edit().putBoolean(KEY_WIRELESS_ADB_PAIRED, value).apply()
-
     private fun sha256Base64(salt: ByteArray, secret: String): String {
         val md = MessageDigest.getInstance("SHA-256")
         md.update(salt)
@@ -117,6 +113,5 @@ class VaultStore(context: Context) {
         private const val KEY_AUTO_REHIDE_EXIT = "k_auto_rehide_exit"
         private const val KEY_AUTO_REHIDE_SCREEN_OFF = "k_auto_rehide_screen_off"
         private const val KEY_REHIDE_DELAY_SEC = "k_rehide_delay_sec"
-        private const val KEY_WIRELESS_ADB_PAIRED = "k_wireless_adb_paired"
     }
 }
