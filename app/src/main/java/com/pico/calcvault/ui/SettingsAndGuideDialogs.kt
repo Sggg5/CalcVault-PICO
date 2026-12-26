@@ -59,9 +59,11 @@ fun SettingsDialog(
     autoRehideOnExit: Boolean,
     autoRehideOnScreenOff: Boolean,
     rehideDelaySeconds: Int,
+    blockScreenshotsInVault: Boolean,
     onToggleAutoRehideOnExit: (Boolean) -> Unit,
     onToggleAutoRehideOnScreenOff: (Boolean) -> Unit,
     onChangeRehideDelay: (Int) -> Unit,
+    onToggleBlockScreenshots: (Boolean) -> Unit,
     onChangePin: (String) -> Boolean,
     onOpenAdbGuide: () -> Unit,
     onRestoreAllApps: () -> Unit,
@@ -70,6 +72,7 @@ fun SettingsDialog(
     var exitEnabled by remember(autoRehideOnExit) { mutableStateOf(autoRehideOnExit) }
     var screenOffEnabled by remember(autoRehideOnScreenOff) { mutableStateOf(autoRehideOnScreenOff) }
     var delaySec by remember(rehideDelaySeconds) { mutableIntStateOf(rehideDelaySeconds) }
+    var blockShotsEnabled by remember(blockScreenshotsInVault) { mutableStateOf(blockScreenshotsInVault) }
 
     var showPinEditor by remember { mutableStateOf(false) }
     var newPin by remember { mutableStateOf("") }
@@ -180,6 +183,14 @@ fun SettingsDialog(
 
             // Group 3: Security & Recovery
             SettingsGroupCard {
+                SettingSwitchRow(
+                    title = "私密空间防截屏",
+                    checked = blockShotsEnabled,
+                    onCheckedChange = {
+                        blockShotsEnabled = it
+                        onToggleBlockScreenshots(it)
+                    }
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

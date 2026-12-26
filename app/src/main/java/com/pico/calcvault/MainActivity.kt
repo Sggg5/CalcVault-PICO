@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
                 var isBusy by remember { mutableStateOf(false) }
                 var statusMessage by remember { mutableStateOf<String?>(null) }
+                var blockScreenshots by remember { mutableStateOf(vaultStore.blockScreenshotsInVault) }
 
                 fun showTempMessage(msg: String) {
                     statusMessage = msg
@@ -81,13 +82,19 @@ class MainActivity : ComponentActivity() {
                     pickerLoading = false
                 }
 
+                LaunchedEffect(isUnlocked, blockScreenshots) {
+                    if (isUnlocked && blockScreenshots) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
+
                 LaunchedEffect(isUnlocked) {
                     if (isUnlocked) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         controller.refreshStatus()
                         reloadVaultApps()
                     } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         showPicker = false
                         showSettings = false
                         showGuide = false
@@ -206,9 +213,14 @@ class MainActivity : ComponentActivity() {
                             autoRehideOnExit = vaultStore.autoRehideOnExit,
                             autoRehideOnScreenOff = vaultStore.autoRehideOnScreenOff,
                             rehideDelaySeconds = vaultStore.rehideDelaySeconds,
+                            blockScreenshotsInVault = blockScreenshots,
                             onToggleAutoRehideOnExit = { vaultStore.autoRehideOnExit = it },
                             onToggleAutoRehideOnScreenOff = { vaultStore.autoRehideOnScreenOff = it },
                             onChangeRehideDelay = { vaultStore.rehideDelaySeconds = it },
+                            onToggleBlockScreenshots = {
+                                blockScreenshots = it
+                                vaultStore.blockScreenshotsInVault = it
+                            },
                             onChangePin = { pin ->
                                 runCatching { vaultStore.setPin(pin) }.isSuccess
                             },
