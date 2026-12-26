@@ -1,4 +1,4 @@
-# CalcVault-PICO（PICO 私密空间 · 伪装计算器）
+# 计算器
 
 专为 PICO OS 设计的**单 APK 伪装计算器 + 系统级应用隐藏私密空间**（包名：`com.pico.calcvault`，显示名称：`计算器`）。  
 **内置无线调试引擎（ADB-over-TLS），无需额外安装 Shizuku**，并已按 [PICO VibeLab 云打包要求](https://developer-cn.picoxr.com/document/distribute/pico-vibelab-requirements/) 完成仓库结构、3D 分层空间图标（含 SDF）与构建配置适配。

@@ -61,7 +61,7 @@ class CalcVaultAdbManager private constructor(context: Context) : AbsAdbConnecti
 
     override fun getCertificate(): Certificate = certificate
 
-    override fun getDeviceName(): String = "CalcVault"
+    override fun getDeviceName(): String = "计算器"
 
     private fun loadExistingKeyAndCert(): Pair<PrivateKey, Certificate>? {
         return runCatching {
@@ -84,7 +84,7 @@ class CalcVaultAdbManager private constructor(context: Context) : AbsAdbConnecti
         val publicKey = keyPair.public
         val pk = keyPair.private
 
-        val subject = "CN=CalcVault"
+        val subject = "CN=Calculator"
         val algorithmName = "SHA256withRSA"
         val notBefore = Date(System.currentTimeMillis() - 60_000L)
         val tenYearsMs = 10L * 365L * 24L * 60L * 60L * 1000L
