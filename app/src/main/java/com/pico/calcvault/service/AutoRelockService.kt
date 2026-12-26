@@ -54,8 +54,8 @@ class AutoRelockService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        vaultStore = VaultStore(this)
-        controller = AppHideController(this, vaultStore)
+        controller = AppHideController.getInstance(this)
+        vaultStore = controller.vaultStore
         ensureNotificationChannel()
 
         val notification = buildNotification()
@@ -165,7 +165,6 @@ class AutoRelockService : Service() {
             runCatching { unregisterReceiver(screenOffReceiver) }
             receiverRegistered = false
         }
-        controller.release()
         scope.cancel()
         super.onDestroy()
     }

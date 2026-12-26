@@ -35,8 +35,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        vaultStore = VaultStore(this)
-        controller = AppHideController(this, vaultStore)
+        controller = AppHideController.getInstance(this)
+        vaultStore = controller.vaultStore
 
         setContent {
             CalcVaultTheme {
@@ -263,7 +263,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        controller.release()
         super.onDestroy()
     }
 }

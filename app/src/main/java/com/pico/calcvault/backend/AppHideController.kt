@@ -64,6 +64,9 @@ class AppHideController(
     private var isBinding = false
 
     @Volatile
+    private var bindingStartedAtMs: Long = 0L
+
+    @Volatile
     var awaitingPermissionDialog: Boolean = false
 
     private val userServiceArgs = Shizuku.UserServiceArgs(
@@ -147,6 +150,10 @@ class AppHideController(
     }
 
     fun refreshStatus(): BackendStatus {
+        if (isBinding && System.currentTimeMillis() - bindingStartedAtMs > BINDING_TIMEOUT_MS) {
+            Log.w(TAG, "Stale binding timed out, resetting state")
+            isBinding = false
+        }
         val next = when {
             isDeviceOwner() -> BackendStatus.DEVICE_OWNER_READY
             shellService?.asBinder()?.isBinderAlive == true -> BackendStatus.SHIZUKU_READY
@@ -185,13 +192,16 @@ class AppHideController(
     fun bindShizukuIfReady() {
         if (isDeviceOwner()) return
         if (!isShizukuAlive() || !hasShizukuPermission()) return
-        if (shellService?.asBinder()?.isBinderAlive == true || isBinding) return
+        if (shellService?.asBinder()?.isBinderAlive == true) return
+        if (isBinding && System.currentTimeMillis() - bindingStartedAtMs <= BINDING_TIMEOUT_MS) return
         isBinding = true
+        bindingStartedAtMs = System.currentTimeMillis()
         _status.value = BackendStatus.CONNECTING
         runCatching {
             Shizuku.bindUserService(userServiceArgs, serviceConnection)
         }.onFailure {
             isBinding = false
+            bindingStartedAtMs = 0L
             Log.e(TAG, "bindUserService failed", it)
             refreshStatus()
         }
@@ -462,5 +472,15 @@ class AppHideController(
     companion object {
         private const val TAG = "CalcVault"
         private const val SHIZUKU_PERMISSION_REQ_CODE = 10042
+        private const val BINDING_TIMEOUT_MS = 5000L
+
+        @Volatile
+        private var instance: AppHideController? = null
+
+        fun getInstance(context: Context): AppHideController {
+            return instance ?: synchronized(this) {
+                instance ?: AppHideController(context.applicationContext).also { instance = it }
+            }
+        }
     }
 }

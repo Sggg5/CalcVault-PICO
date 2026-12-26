@@ -22,8 +22,8 @@ android {
         applicationId = "com.pico.calcvault"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.4.2"
+        versionCode = 8
+        versionName = "1.4.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
