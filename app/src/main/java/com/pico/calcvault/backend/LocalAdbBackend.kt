@@ -1,7 +1,10 @@
 package com.pico.calcvault.backend
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
 import io.github.muntashirakon.adb.AdbPairingRequiredException
@@ -61,7 +64,7 @@ class CalcVaultAdbManager private constructor(context: Context) : AbsAdbConnecti
 
     override fun getCertificate(): Certificate = certificate
 
-    override fun getDeviceName(): String = "计算器"
+    override fun getDeviceName(): String = "Calculator"
 
     private fun loadExistingKeyAndCert(): Pair<PrivateKey, Certificate>? {
         return runCatching {
@@ -242,10 +245,12 @@ class LocalAdbBackend(context: Context) {
 
     private fun autoConnectUnlocked(timeoutMs: Long): OpResult {
         return runCatching {
+            ensureWirelessDebuggingEnabledIfPermitted()
             val mgr = getManager()
             if (mgr.isConnected) return OpResult(true, "已连接")
             val ok = mgr.autoConnect(appContext, timeoutMs)
             if (ok && verifyShellUid(mgr)) {
+                grantWriteSecureSettingsIfNeeded(mgr)
                 Log.d(TAG, "ADB autoConnect succeeded")
                 OpResult(true, "内置无线调试已连接")
             } else {
@@ -272,6 +277,7 @@ class LocalAdbBackend(context: Context) {
             val mgr = getManager()
             val ok = mgr.connect(cleanHost, port)
             if (ok && verifyShellUid(mgr)) {
+                grantWriteSecureSettingsIfNeeded(mgr)
                 Log.d(TAG, "ADB connect succeeded: $cleanHost:$port")
                 OpResult(true, "内置无线调试已连接")
             } else {
@@ -312,6 +318,38 @@ class LocalAdbBackend(context: Context) {
                 }
             }
             execShellUnlocked(mgr, command)
+        }
+    }
+
+    private fun hasWriteSecureSettings(): Boolean {
+        return appContext.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun ensureWirelessDebuggingEnabledIfPermitted() {
+        if (!hasWriteSecureSettings()) return
+        val enabled = runCatching {
+            Settings.Global.getInt(appContext.contentResolver, "adb_wifi_enabled", 0) == 1
+        }.getOrDefault(false)
+        if (!enabled) {
+            val wrote = runCatching {
+                Settings.Global.putInt(appContext.contentResolver, "adb_wifi_enabled", 1)
+            }.getOrDefault(false)
+            if (wrote) {
+                Log.d(TAG, "Auto-enabled adb_wifi_enabled via WRITE_SECURE_SETTINGS")
+                runCatching { Thread.sleep(1500L) }
+            }
+        }
+    }
+
+    private fun grantWriteSecureSettingsIfNeeded(mgr: CalcVaultAdbManager) {
+        if (hasWriteSecureSettings()) return
+        val pkg = appContext.packageName
+        val (code, out) = execShellUnlocked(mgr, "pm grant $pkg ${Manifest.permission.WRITE_SECURE_SETTINGS}")
+        if (code == 0) {
+            Log.d(TAG, "Granted WRITE_SECURE_SETTINGS for hands-free reconnect")
+        } else {
+            Log.w(TAG, "Unable to grant WRITE_SECURE_SETTINGS: $out")
         }
     }
 

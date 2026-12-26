@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.util.Collections
 import java.util.concurrent.Executors
 
 data class DiscoveredEndpoint(
@@ -118,7 +120,8 @@ class WirelessAdbDiscovery(context: Context) {
                     val host = updated.hostAddresses
                         .firstOrNull { it is Inet4Address }
                         ?.hostAddress
-                        ?: "127.0.0.1"
+                        ?: return
+                    if (!isOwnDeviceHost(host)) return
                     val port = updated.port
                     if (port in 1..65535) {
                         onResolved(DiscoveredEndpoint(host, port, updated.serviceName ?: ""))
@@ -146,7 +149,8 @@ class WirelessAdbDiscovery(context: Context) {
                         val host = resolved.host
                             ?.takeIf { it is Inet4Address }
                             ?.hostAddress
-                            ?: "127.0.0.1"
+                            ?: return
+                        if (!isOwnDeviceHost(host)) return
                         val port = resolved.port
                         if (port in 1..65535) {
                             onResolved(DiscoveredEndpoint(host, port, resolved.serviceName ?: ""))
@@ -157,9 +161,30 @@ class WirelessAdbDiscovery(context: Context) {
         }
     }
 
+    private fun isOwnDeviceHost(host: String): Boolean {
+        if (host == "127.0.0.1") return true
+        val ownIp = getOwnWlanIpv4() ?: return true
+        return host == ownIp
+    }
+
+    private fun getOwnWlanIpv4(): String? {
+        return runCatching {
+            val interfaces = Collections.list(NetworkInterface.getNetworkInterfaces())
+            for (iface in interfaces) {
+                if (!iface.name.startsWith("wlan")) continue
+                for (addr in Collections.list(iface.inetAddresses)) {
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        return@runCatching addr.hostAddress
+                    }
+                }
+            }
+            null
+        }.getOrNull()
+    }
+
     companion object {
         private const val TAG = "CalcVault"
-        private const val SERVICE_PAIRING = "_adb-tls-pairing._tcp."
-        private const val SERVICE_CONNECT = "_adb-tls-connect._tcp."
+        private const val SERVICE_PAIRING = "_adb-tls-pairing._tcp"
+        private const val SERVICE_CONNECT = "_adb-tls-connect._tcp"
     }
 }

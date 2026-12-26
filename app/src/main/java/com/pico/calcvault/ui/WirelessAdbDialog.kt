@@ -1,9 +1,13 @@
 package com.pico.calcvault.ui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.pico.calcvault.backend.BackendStatus
 import com.pico.calcvault.backend.WirelessAdbDiscovery
+import com.pico.calcvault.service.PairingNotificationHelper
 import com.pico.calcvault.ui.theme.AccentAmber
 import com.pico.calcvault.ui.theme.AccentPrimary
 import com.pico.calcvault.ui.theme.AccentTeal
@@ -61,6 +67,7 @@ import com.pico.calcvault.ui.theme.BgSurface
 import com.pico.calcvault.ui.theme.BorderSubtle
 import com.pico.calcvault.ui.theme.TextPrimary
 import com.pico.calcvault.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
 
 @Composable
 fun WirelessAdbDialog(
@@ -76,6 +83,8 @@ fun WirelessAdbDialog(
         fallbackConnectPort: Int?
     ) -> Unit,
     onManualConnect: (host: String, port: Int) -> Unit,
+    onRefreshConnection: () -> BackendStatus,
+    onPairedConnected: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -94,15 +103,28 @@ fun WirelessAdbDialog(
     var connectHost by remember { mutableStateOf("127.0.0.1") }
     var connectPortText by remember { mutableStateOf("") }
 
-    DisposableEffect(discovery) {
-        discovery.start()
-        onDispose { discovery.stop() }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        // Proceed to open settings regardless of notification permission result
+        openWirelessDebugSettings(context)
     }
 
-    LaunchedEffect(pairingEndpoint) {
+    DisposableEffect(discovery) {
+        discovery.start()
+        onDispose {
+            discovery.stop()
+            PairingNotificationHelper.cancelPairingNotification(context)
+        }
+    }
+
+    LaunchedEffect(pairingEndpoint, showPairingMode) {
         pairingEndpoint?.let { ep ->
             pairingHost = ep.host
             pairingPortText = ep.port.toString()
+            if (showPairingMode) {
+                PairingNotificationHelper.showPairingInputNotification(context, ep.host, ep.port)
+            }
         }
     }
 
@@ -113,13 +135,37 @@ fun WirelessAdbDialog(
         }
     }
 
+    // Poll connection state so pairing completed via notification RemoteInput closes this dialog automatically
+    LaunchedEffect(showPairingMode) {
+        while (true) {
+            delay(1500L)
+            val status = onRefreshConnection()
+            if (status == BackendStatus.WIRELESS_ADB_READY) {
+                PairingNotificationHelper.cancelPairingNotification(context)
+                onPairedConnected()
+                break
+            }
+        }
+    }
+
+    fun launchSettingsWithNotifPrompt() {
+        if (showPairingMode &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !PairingNotificationHelper.canPostNotifications(context)
+        ) {
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openWirelessDebugSettings(context)
+        }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.70f)
+                .fillMaxWidth(0.72f)
                 .clip(RoundedCornerShape(24.dp))
                 .background(BgSurface)
                 .border(1.dp, BorderSubtle, RoundedCornerShape(24.dp))
@@ -186,14 +232,15 @@ fun WirelessAdbDialog(
                     ) {
                         StepBadge("1")
                         Text(
-                            text = "打开「无线调试」→ 点「使用配对码配对设备」",
+                            text = "点「打开无线调试」→ 下滑点「无线调试」文字（不要只点开关）→ 点「使用配对码配对设备」",
                             color = TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 19.sp
                         )
                     }
                     OutlinedButton(
-                        onClick = { openWirelessDebugSettings(context) },
+                        onClick = { launchSettingsWithNotifPrompt() },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -207,7 +254,7 @@ fun WirelessAdbDialog(
                     }
                 }
 
-                // Step 2: Enter 6-digit pairing code
+                // Step 2: Enter 6-digit pairing code (dialog OR notification direct-reply)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -224,13 +271,14 @@ fun WirelessAdbDialog(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             StepBadge("2")
                             Text(
-                                text = "输入 6 位配对码",
+                                text = "看到 6 位配对码后，填在下方（或顶部通知栏直接回复）",
                                 color = TextPrimary,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -247,14 +295,14 @@ fun WirelessAdbDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "已识别端口 ${pairingEndpoint!!.port}",
+                                    text = "端口 ${pairingEndpoint!!.port}",
                                     color = AccentTeal,
                                     fontSize = 12.sp
                                 )
                             }
                         } else {
                             Text(
-                                text = "等待系统配对弹窗…",
+                                text = "等待配对弹窗…",
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
@@ -347,7 +395,7 @@ fun WirelessAdbDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "打开系统「无线调试」开关后，点击立即连接即可恢复隐藏功能。",
+                        text = "点击「立即连接」即可恢复（已配对设备会自动尝试开启无线调试）。",
                         color = TextSecondary,
                         fontSize = 13.sp
                     )
@@ -356,7 +404,7 @@ fun WirelessAdbDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { openWirelessDebugSettings(context) },
+                            onClick = { launchSettingsWithNotifPrompt() },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f).height(50.dp)
                         ) {

@@ -312,6 +312,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
+                            onRefreshConnection = { controller.refreshStatus() },
+                            onPairedConnected = {
+                                showTempMessage("内置无线调试已连接")
+                                showWirelessAdbState.value = false
+                            },
                             onRequestShizukuPermission = { controller.requestShizukuPermission() },
                             onDismiss = { showWirelessAdbState.value = false }
                         )
