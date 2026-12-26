@@ -1,0 +1,29 @@
+# Gradle / Kotlin / Android build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+.cxx/
+*.apk
+*.aab
+dist/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Local machine & signing secrets (NEVER commit)
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+# VibeLab local transient state
+.vibelab/
+
+# OS files
+.DS_Store
+Thumbs.db

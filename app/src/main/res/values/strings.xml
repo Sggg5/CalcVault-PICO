@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">计算器</string>
+    <string name="device_admin_label">系统计算服务</string>
+    <string name="device_admin_description">用于支持高级系统计算与隐私策略管理。</string>
+</resources>

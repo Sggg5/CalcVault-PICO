@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer calculator body -->
+    <path
+        android:fillColor="#252C3D"
+        android:pathData="M34,26h40c4.42,0 8,3.58 8,8v40c0,4.42 -3.58,8 -8,8h-40c-4.42,0 -8,-3.58 -8,-8v-40c0,-4.42 3.58,-8 8,-8z" />
+    <!-- Top display strip -->
+    <path
+        android:fillColor="#10141D"
+        android:pathData="M34,33h40c1.66,0 3,1.34 3,3v11c0,1.66 -1.34,3 -3,3h-40c-1.66,0 -3,-1.34 -3,-3v-11c0,-1.66 1.34,-3 3,-3z" />
+    <!-- Display digit bar hint -->
+    <path
+        android:fillColor="#7B93FF"
+        android:pathData="M61,39.5h11v4h-11z" />
+    <!-- Plus button (top-left) -->
+    <path
+        android:fillColor="#3A445C"
+        android:pathData="M34,54h17c1.66,0 3,1.34 3,3v8c0,1.66 -1.34,3 -3,3h-17c-1.66,0 -3,-1.34 -3,-3v-8c0,-1.66 1.34,-3 3,-3z" />
+    <path
+        android:fillColor="#E8EDF7"
+        android:pathData="M41.2,57.5h2.6v7h-2.6zM39,59.7h7v2.6h-7z" />
+    <!-- Equals button (right accent) -->
+    <path
+        android:fillColor="#5B76FF"
+        android:pathData="M60,54h14c1.66,0 3,1.34 3,3v19c0,1.66 -1.34,3 -3,3h-14c-1.66,0 -3,-1.34 -3,-3v-19c0,-1.66 1.34,-3 3,-3z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62.5,63.2h9v2.4h-9zM62.5,67.6h9v2.4h-9z" />
+    <!-- Bottom-left minus button -->
+    <path
+        android:fillColor="#3A445C"
+        android:pathData="M34,70h17c1.66,0 3,1.34 3,3v3c0,1.66 -1.34,3 -3,3h-17c-1.66,0 -3,-1.34 -3,-3v-3c0,-1.66 1.34,-3 3,-3z" />
+    <path
+        android:fillColor="#E8EDF7"
+        android:pathData="M39,73.3h7v2.4h-7z" />
+</vector>
